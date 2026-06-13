@@ -297,3 +297,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
 /* ---------- how to buy ---------- */
 .howtobuy-note{ text-align:center; color:var(--ink-soft); font-size:0.92rem; margin:-10px 0 50px; }
+
+/* ---------- payment modal ---------- */
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(31,42,60,0.55);
+  display:flex; align-items:center; justify-content:center;
+  z-index:100; padding:20px;
+}
+.modal-box{
+  background:#fff; border-radius:var(--radius); padding:32px;
+  max-width:380px; width:100%; text-align:center; position:relative;
+  box-shadow:0 24px 60px -20px rgba(31,42,60,0.5);
+}
+.modal-box h3{ font-family:'Fraunces',serif; font-size:1.25rem; margin-bottom:4px; padding-right:24px; }
+.modal-amount{ font-family:'Fraunces',serif; font-size:1.9rem; font-weight:700; color:var(--red); margin:6px 0 14px; }
+.modal-box img{ width:200px; height:200px; margin:0 auto 14px; display:block; border:1px solid #ece4d3; border-radius:8px; }
+.upi-id{ font-family:'Work Sans',monospace; background:var(--paper-deep); padding:8px 14px; border-radius:8px; display:inline-block; margin-bottom:16px; font-size:0.92rem; word-break:break-all; }
+.modal-steps{ color:var(--ink-soft); font-size:0.88rem; margin-bottom:18px; text-align:left; }
+.modal-close{
+  position:absolute; top:14px; right:16px; background:none; border:none;
+  font-size:1.4rem; line-height:1; cursor:pointer; color:var(--ink-soft);
+}
+.modal-close:hover{ color:var(--red); }

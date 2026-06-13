@@ -37,56 +37,8 @@
     <p>Every worksheet comes with practice exercises and a full answer key — designed to make you reason in French, not just fill in blanks.</p>
   </div>
 
-  <div class="container product-grid">
-    <div class="product-card">
-      <span class="tag">A2–B1</span>
-      <h3>French Articles Worksheet</h3>
-      <p>Le, la, les vs un, une, des — when each one actually changes the meaning. Practice sentences + answer key.</p>
-      <div class="product-price">
-        <div><span class="price-old">₹99</span><span class="price-now">₹79</span></div>
-        <button class="btn btn-buy" onclick="buyNow('French Articles Worksheet', 79)">Buy now</button>
-      </div>
-    </div>
-
-    <div class="product-card">
-      <span class="tag">A2–B1</span>
-      <h3>Adjective Agreement &amp; Position Worksheet</h3>
-      <p>Grande idée or idée grande? Learn when position changes meaning, with agreement drills for masculine, feminine and plural.</p>
-      <div class="product-price">
-        <div><span class="price-now">₹79</span></div>
-        <button class="btn btn-buy" onclick="buyNow('Adjective Agreement Worksheet', 79)">Buy now</button>
-      </div>
-    </div>
-
-    <div class="product-card">
-      <span class="tag">B1</span>
-      <h3>French Negation Worksheet</h3>
-      <p>Where does "ne...pas" actually go? High-level examples most worksheets skip — plus how placement changes meaning.</p>
-      <div class="product-price">
-        <div><span class="price-now">₹89</span></div>
-        <button class="btn btn-buy" onclick="buyNow('French Negation Worksheet', 89)">Buy now</button>
-      </div>
-    </div>
-
-    <div class="product-card">
-      <span class="tag">B1–B2</span>
-      <h3>Pronom Tonique — Flowchart + Worksheet</h3>
-      <p>Moi, toi, lui, elle... a full decision flowchart for tonic pronouns, plus a 3-step check before you speak.</p>
-      <div class="product-price">
-        <div><span class="price-old">₹129</span><span class="price-now">₹99</span></div>
-        <button class="btn btn-buy" onclick="buyNow('Pronom Tonique Worksheet', 99)">Buy now</button>
-      </div>
-    </div>
-
-    <div class="product-card">
-      <span class="tag">B1–B2</span>
-      <h3>Verbs + Prepositions Worksheet</h3>
-      <p>The verb+preposition combos that make French sound natural — with example sentences for each one.</p>
-      <div class="product-price">
-        <div><span class="price-now">₹79</span></div>
-        <button class="btn btn-buy" onclick="buyNow('Verbs and Prepositions Worksheet', 79)">Buy now</button>
-      </div>
-    </div>
+  <div class="container">
+    <div class="product-grid" id="product-grid"></div>
   </div>
 
   <div class="container">
@@ -111,6 +63,8 @@
   <p class="container footer-note">Most worksheets train memory. Mine train thinking.</p>
 </footer>
 
+<script src="products.js"></script>
 <script src="script.js"></script>
+<script>renderProducts('product-grid', false);</script>
 </body>
 </html>
