@@ -225,6 +225,18 @@
       </button>
       <p class="checkout-trust">🔒 Payments secured by Razorpay · we never see your card details.</p>
       <p class="checkout-consent">By completing your payment you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms</a> &amp; <a href="refund.html" target="_blank" rel="noopener">Refund Policy</a>.</p>
+
+      <div id="paypal-section" hidden style="margin-top:18px;">
+        <div style="display:flex;align-items:center;gap:12px;color:var(--ink-soft);font-size:13px;margin:6px 0 14px;">
+          <span style="flex:1;height:1px;background:#e3d8bf;"></span>
+          <span>paying from outside India?</span>
+          <span style="flex:1;height:1px;background:#e3d8bf;"></span>
+        </div>
+        <p style="text-align:center;font-size:13px;color:var(--ink-soft);margin:0 0 12px;">
+          Pay <strong id="paypal-amount">$0</strong> with PayPal — card or PayPal balance.
+        </p>
+        <div id="paypal-button-container"></div>
+      </div>
     </form>
 
     <div class="checkout-success" id="checkout-success" hidden>

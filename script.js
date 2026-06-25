@@ -7,7 +7,13 @@ const SHOP_NAME = "French Worksheet Hub";
 // the backend's address changes (e.g. after deploying to Railway).
 const API_BASE = "https://worksheet-store-backend-production.up.railway.app";
 
-let phoneIti = null; // intl-tel-input instance, set up on load
+// PayPal REST app Client ID (PUBLIC — safe to ship in the storefront).
+// Sandbox client ID while testing; swap for the LIVE client ID to go live.
+// Leave the REPLACE placeholder to disable PayPal buttons entirely.
+const PAYPAL_CLIENT_ID = "ARPSyWPGKwTP1anPYRPJoiVBb7OK3tNjMgRUe16KK7miGfaW4g7Ea8Lu1t80rWN_wYxmnAT-gWz2b4Nq";
+
+let phoneIti = null;        // intl-tel-input instance, set up on load
+let paypalLocalOrderId = null; // our backend Order id for the in-progress PayPal checkout
 
 /* ---------- small HTML-escaping helper ---------- */
 function escapeHtml(str) {
@@ -66,19 +72,129 @@ function setupCheckout() {
 
   // Form submit
   document.getElementById("checkout-form").addEventListener("submit", submitCheckout);
+
+  // International rail (PayPal). No-op if no client id is configured.
+  setupPaypal();
+}
+
+/* Load the PayPal JS SDK and render its buttons into the checkout modal. */
+function setupPaypal() {
+  if (!PAYPAL_CLIENT_ID || PAYPAL_CLIENT_ID.indexOf("REPLACE") === 0) return;
+  if (!document.getElementById("paypal-button-container")) return;
+
+  var s = document.createElement("script");
+  s.src = "https://www.paypal.com/sdk/js?client-id=" +
+          encodeURIComponent(PAYPAL_CLIENT_ID) +
+          "&currency=USD&intent=capture&disable-funding=credit";
+  s.onload = renderPaypalButtons;
+  s.onerror = function () { console.error("PayPal SDK failed to load."); };
+  document.head.appendChild(s);
+}
+
+function renderPaypalButtons() {
+  if (!window.paypal || !document.getElementById("paypal-button-container")) return;
+
+  window.paypal.Buttons({
+    style: { layout: "vertical", color: "gold", shape: "pill", label: "paypal", tagline: false },
+
+    // Validate the form, create our Order + a PayPal order, hand its id back.
+    createOrder: function () {
+      var payload = collectCheckoutPayload();
+      if (!payload) return Promise.reject(new Error("checkout form invalid"));
+      payload.provider = "paypal";
+
+      return fetch(API_BASE + "/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
+        body: JSON.stringify(payload)
+      })
+        .then(function (res) { return res.json().then(function (b) { return { ok: res.ok, body: b }; }); })
+        .then(function (r) {
+          if (!r.ok || r.body.error || !r.body.paypal_order_id) {
+            showError(r.body.error || "Couldn't start PayPal checkout. Please try again.");
+            throw new Error("paypal create failed");
+          }
+          paypalLocalOrderId = r.body.order_id;
+          return r.body.paypal_order_id;
+        });
+    },
+
+    // Buyer approved — capture server-side, then show success.
+    onApprove: function () {
+      return fetch(API_BASE + "/orders/" + paypalLocalOrderId + "/paypal_capture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" }
+      })
+        .then(function (res) { return res.json().then(function (b) { return { ok: res.ok, body: b }; }); })
+        .then(function (r) {
+          if (!r.ok || r.body.error) {
+            showError(r.body.error || "We couldn't confirm your payment. If you were charged, contact us.");
+            throw new Error("paypal capture failed");
+          }
+          showCheckoutSuccess(document.getElementById("co-email").value.trim());
+        });
+    },
+
+    onError: function (err) {
+      console.error("PayPal error:", err);
+      showError("PayPal couldn't complete the payment. Please try again, or use the option above.");
+    }
+  }).render("#paypal-button-container");
+}
+
+/* Read + validate the checkout form. Returns a payload object, or null (after
+   showing an error) if anything is invalid. Shared by Razorpay + PayPal. */
+function collectCheckoutPayload() {
+  document.getElementById("checkout-error").hidden = true;
+
+  var phoneInput = document.getElementById("co-phone");
+  var dialCode = "";
+  if (phoneIti && phoneIti.getSelectedCountryData().dialCode) {
+    dialCode = "+" + phoneIti.getSelectedCountryData().dialCode + " ";
+  }
+
+  var payload = {
+    product_slug: document.getElementById("checkout-slug").value,
+    name:         document.getElementById("co-name").value.trim(),
+    email:        document.getElementById("co-email").value.trim(),
+    phone:        (dialCode + phoneInput.value.trim()).trim(),
+    address_line: document.getElementById("co-address").value.trim(),
+    city:         document.getElementById("co-city").value.trim(),
+    state:        document.getElementById("co-state").value.trim(),
+    postal_code:  document.getElementById("co-postal").value.trim(),
+    country:      document.getElementById("co-country").value
+  };
+
+  if (!payload.name) { showError("Please enter your full name."); return null; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) { showError("Please enter a valid email address."); return null; }
+  if (phoneInput.value.replace(/\D/g, "").length < 5) { showError("Please enter a valid phone number."); return null; }
+
+  return payload;
 }
 
 /* =========================================================
    OPEN / CLOSE
    ========================================================= */
-function openCheckout(slug, title, price) {
+function openCheckout(slug, title, price, priceUsd) {
   var overlay = document.getElementById("checkout-overlay");
   if (!overlay) return;
 
+  paypalLocalOrderId = null;
   document.getElementById("checkout-slug").value = slug;
   document.getElementById("checkout-product").textContent = title;
   document.getElementById("checkout-amount").textContent = "₹" + price;
   document.getElementById("checkout-amount-btn").textContent = "₹" + price;
+
+  // Show the PayPal rail only when this worksheet has an international price.
+  var paypalSection = document.getElementById("paypal-section");
+  if (paypalSection) {
+    if (priceUsd) {
+      document.getElementById("paypal-amount").textContent = "$" + priceUsd;
+      paypalSection.hidden = false;
+    } else {
+      paypalSection.hidden = true;
+    }
+  }
 
   // reset to the form view (in case a previous success is showing)
   document.getElementById("checkout-form").hidden = false;
@@ -112,30 +228,10 @@ function showError(message) {
    ========================================================= */
 function submitCheckout(e) {
   e.preventDefault();
-  document.getElementById("checkout-error").hidden = true;
 
-  var phoneInput = document.getElementById("co-phone");
-  var dialCode = "";
-  if (phoneIti && phoneIti.getSelectedCountryData().dialCode) {
-    dialCode = "+" + phoneIti.getSelectedCountryData().dialCode + " ";
-  }
-
-  var payload = {
-    product_slug: document.getElementById("checkout-slug").value,
-    name:         document.getElementById("co-name").value.trim(),
-    email:        document.getElementById("co-email").value.trim(),
-    phone:        (dialCode + phoneInput.value.trim()).trim(),
-    address_line: document.getElementById("co-address").value.trim(),
-    city:         document.getElementById("co-city").value.trim(),
-    state:        document.getElementById("co-state").value.trim(),
-    postal_code:  document.getElementById("co-postal").value.trim(),
-    country:      document.getElementById("co-country").value
-  };
-
-  // Basic front-end validation
-  if (!payload.name) { return showError("Please enter your full name."); }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) { return showError("Please enter a valid email address."); }
-  if (phoneInput.value.replace(/\D/g, "").length < 5) { return showError("Please enter a valid phone number."); }
+  var payload = collectCheckoutPayload();
+  if (!payload) return;
+  payload.provider = "razorpay";
 
   var submitBtn = document.getElementById("checkout-submit");
   var originalBtnHtml = submitBtn.innerHTML;
@@ -191,6 +287,8 @@ function showCheckoutSuccess(email) {
   document.getElementById("success-email").textContent = email;
   document.querySelector(".checkout-head").hidden = true;
   document.getElementById("checkout-form").hidden = true;
+  var paypalSection = document.getElementById("paypal-section");
+  if (paypalSection) paypalSection.hidden = true;
   document.getElementById("checkout-success").hidden = false;
 }
 
@@ -224,7 +322,8 @@ function renderProducts(containerId) {
               '<button class="btn btn-buy" type="button"' +
                 ' data-slug="' + escapeHtml(p.slug) + '"' +
                 ' data-title="' + escapeHtml(p.title) + '"' +
-                ' data-price="' + escapeHtml(p.price) + '">Buy now</button>' +
+                ' data-price="' + escapeHtml(p.price) + '"' +
+                ' data-price-usd="' + escapeHtml(p.price_usd == null ? "" : p.price_usd) + '">Buy now</button>' +
             "</div>" +
           "</div>"
         );
@@ -240,6 +339,6 @@ function renderProducts(containerId) {
 document.addEventListener("click", function (e) {
   var btn = e.target.closest(".btn-buy");
   if (btn && btn.dataset.slug) {
-    openCheckout(btn.dataset.slug, btn.dataset.title, btn.dataset.price);
+    openCheckout(btn.dataset.slug, btn.dataset.title, btn.dataset.price, btn.dataset.priceUsd);
   }
 });
