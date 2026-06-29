@@ -490,7 +490,7 @@ function renderProducts(containerId) {
       }).join("");
     })
     .catch(function () {
-      container.innerHTML = '<p style="color:var(--ink-soft);">Couldn\'t load worksheets right now. Please refresh, or message us on WhatsApp if this keeps happening.</p>';
+      container.innerHTML = '<p style="color:var(--ink-soft);">Couldn\'t load worksheets right now. Please refresh, or email us if this keeps happening.</p>';
     });
 }
 
