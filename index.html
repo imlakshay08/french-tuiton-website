@@ -161,6 +161,20 @@
   <p class="container footer-note">Most worksheets train memory. Mine train thinking.</p>
 </footer>
 
+<!-- ===== Worksheet details modal ===== -->
+<div class="details-overlay" id="details-overlay" aria-hidden="true">
+  <div class="details-box" role="dialog" aria-modal="true" aria-labelledby="details-title">
+    <button class="checkout-close" id="details-close" type="button" aria-label="Close details">&times;</button>
+    <div class="details-head">
+      <span class="tag" id="details-level" hidden></span>
+      <h3 id="details-title">Worksheet</h3>
+      <div class="details-price" id="details-price"></div>
+    </div>
+    <div class="details-body" id="details-body"></div>
+    <button class="btn btn-buy details-buy" id="details-buy" type="button">Buy now</button>
+  </div>
+</div>
+
 <!-- ===== Checkout modal ===== -->
 <div class="checkout-overlay" id="checkout-overlay" aria-hidden="true">
   <div class="checkout-box" role="dialog" aria-modal="true" aria-labelledby="checkout-title">

@@ -14,6 +14,7 @@ const PAYPAL_CLIENT_ID = "AQUbJzZusqVW6a06RR71LwKAefAe8BcTDJZGC1owGbOl6kOgqv-6OZ
 
 let phoneIti = null;        // intl-tel-input instance, set up on load
 let paypalLocalOrderId = null; // our backend Order id for the in-progress PayPal checkout
+let productsBySlug = {};    // slug -> product, so the details modal can look one up
 
 /* ---------- small HTML-escaping helper ---------- */
 function escapeHtml(str) {
@@ -321,6 +322,118 @@ function showCheckoutSuccess(email) {
 }
 
 /* =========================================================
+   PRODUCT DESCRIPTION HELPERS
+   A worksheet description is plain text typed in the admin. It may be a
+   single line, or a rich multi-line overview with headings and "•" bullets.
+   These turn it into (a) a short card teaser and (b) formatted modal HTML.
+   ========================================================= */
+function descLines(text) {
+  return String(text == null ? "" : text).split(/\r?\n/);
+}
+function isBullet(line) {
+  return /^\s*[•\-\*]\s+/.test(line);
+}
+
+/* Short teaser for the card: the first real line, capped so tall cards don't
+   push the price/buy button down the page. The full text lives in the modal. */
+function descTeaser(text) {
+  var first = "";
+  var lines = descLines(text);
+  for (var i = 0; i < lines.length; i++) {
+    var t = lines[i].trim();
+    if (t && !isBullet(t)) { first = t; break; }
+  }
+  if (!first) first = String(text || "").trim();
+  if (first.length <= 150) return first;
+  var cut = first.slice(0, 150);
+  var sp = cut.lastIndexOf(" ");
+  return (sp > 100 ? cut.slice(0, sp) : cut).replace(/[.,;:\s]+$/, "") + "…";
+}
+
+/* Only worth a "See what's inside" modal if there's structure or real length. */
+function productHasDetails(text) {
+  var t = String(text || "");
+  return /\r?\n/.test(t.trim()) || t.trim().length > 140;
+}
+
+/* Build safe, formatted HTML from the plain-text description:
+   - "• item" / "- item" lines become a checklist
+   - a line directly followed by bullets becomes a section heading
+   - "Label: value" lines become a meta row
+   - everything else becomes a paragraph */
+function formatDescription(text) {
+  var lines = descLines(text);
+  var html = "";
+  var listOpen = false;
+  function closeList() { if (listOpen) { html += "</ul>"; listOpen = false; } }
+
+  for (var i = 0; i < lines.length; i++) {
+    var raw = lines[i].trim();
+    if (!raw) { closeList(); continue; }
+
+    if (isBullet(raw)) {
+      if (!listOpen) { html += '<ul class="details-list">'; listOpen = true; }
+      html += "<li>" + escapeHtml(raw.replace(/^\s*[•\-\*]\s+/, "")) + "</li>";
+      continue;
+    }
+
+    closeList();
+    var next = (lines[i + 1] || "").trim();
+    var kv = raw.match(/^([A-Za-z][\w '/&]{1,24}):\s*(.+)$/);
+    if (isBullet(next)) {
+      html += '<h4 class="details-h">' + escapeHtml(raw) + "</h4>";
+    } else if (kv) {
+      html += '<p class="details-meta"><strong>' + escapeHtml(kv[1]) +
+              ":</strong> " + escapeHtml(kv[2]) + "</p>";
+    } else {
+      html += "<p>" + escapeHtml(raw) + "</p>";
+    }
+  }
+  closeList();
+  return html;
+}
+
+/* =========================================================
+   PRODUCT DETAILS MODAL
+   ========================================================= */
+function openDetails(slug) {
+  var overlay = document.getElementById("details-overlay");
+  var p = productsBySlug[slug];
+  if (!overlay || !p) return;
+
+  var level = (p.level == null ? "" : String(p.level)).trim();
+  var levelEl = document.getElementById("details-level");
+  levelEl.textContent = level;
+  levelEl.hidden = !level;
+
+  document.getElementById("details-title").textContent = p.title;
+  document.getElementById("details-price").textContent = "₹" + p.price;
+  document.getElementById("details-body").innerHTML = formatDescription(p.description);
+
+  var buyBtn = document.getElementById("details-buy");
+  buyBtn.onclick = function () {
+    closeDetails();
+    openCheckout(p.slug, p.title, p.price, p.price_usd == null ? "" : p.price_usd);
+  };
+
+  overlay.classList.add("open");
+  overlay.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+  overlay.querySelector(".details-box").scrollTop = 0;
+}
+
+function closeDetails() {
+  var overlay = document.getElementById("details-overlay");
+  if (!overlay) return;
+  overlay.classList.remove("open");
+  overlay.setAttribute("aria-hidden", "true");
+  // don't unlock scroll if the checkout modal is what's now open
+  if (!document.querySelector(".checkout-overlay.open")) {
+    document.body.style.overflow = "";
+  }
+}
+
+/* =========================================================
    PRODUCT GRID
    ========================================================= */
 function renderProducts(containerId) {
@@ -340,8 +453,11 @@ function renderProducts(containerId) {
         return;
       }
 
+      productsBySlug = {};
       container.innerHTML = products.map(function (p) {
+        productsBySlug[p.slug] = p;
         var level = (p.level == null ? "" : String(p.level)).trim();
+        var desc = p.description == null ? "" : String(p.description);
         return (
           '<div class="product-card">' +
             // decorative "exercise-book" preview (no real content — pure brand styling)
@@ -356,7 +472,11 @@ function renderProducts(containerId) {
             "</div>" +
             (level ? '<span class="tag">' + escapeHtml(level) + "</span>" : "") +
             "<h3>" + escapeHtml(p.title) + "</h3>" +
-            "<p>" + escapeHtml(p.description) + "</p>" +
+            "<p>" + escapeHtml(descTeaser(desc)) + "</p>" +
+            (productHasDetails(desc)
+              ? '<button class="product-more" type="button" data-details-slug="' +
+                  escapeHtml(p.slug) + '">See what’s inside →</button>'
+              : "") +
             '<div class="product-price">' +
               '<div><span class="price-now">₹' + escapeHtml(p.price) + "</span></div>" +
               '<button class="btn btn-buy" type="button"' +
@@ -374,11 +494,28 @@ function renderProducts(containerId) {
     });
 }
 
-/* Open the checkout when any "Buy now" button is clicked (works for cards
-   added dynamically, on both the homepage and the shop page). */
+/* Open the checkout when any "Buy now" button is clicked, or the details
+   modal when "See what's inside" is clicked. Delegated so it works for cards
+   added dynamically, on both the homepage and the shop page. */
 document.addEventListener("click", function (e) {
-  var btn = e.target.closest(".btn-buy");
-  if (btn && btn.dataset.slug) {
-    openCheckout(btn.dataset.slug, btn.dataset.title, btn.dataset.price, btn.dataset.priceUsd);
+  var buy = e.target.closest(".btn-buy");
+  if (buy && buy.dataset.slug) {
+    openCheckout(buy.dataset.slug, buy.dataset.title, buy.dataset.price, buy.dataset.priceUsd);
+    return;
+  }
+  var more = e.target.closest(".product-more");
+  if (more && more.dataset.detailsSlug) {
+    openDetails(more.dataset.detailsSlug);
   }
 });
+
+/* Details modal close interactions (only present on pages with products). */
+(function () {
+  var overlay = document.getElementById("details-overlay");
+  if (!overlay) return;
+  document.getElementById("details-close").addEventListener("click", closeDetails);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeDetails(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && overlay.classList.contains("open")) closeDetails();
+  });
+})();
