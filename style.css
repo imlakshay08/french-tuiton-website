@@ -157,7 +157,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .value-card p{ color:var(--ink-soft); font-size:0.95rem; }
 
 /* ---------- intro / credentials teaser ---------- */
-.intro-teaser{ padding:20px 0 80px; display:grid; grid-template-columns:1.1fr 1fr; gap:56px; align-items:center; }
+.intro-teaser{ padding-block:20px 80px; display:grid; grid-template-columns:1.1fr 1fr; gap:56px; align-items:center; }
 @media (max-width:900px){ .intro-teaser{ grid-template-columns:1fr; gap:40px; } }
 .intro-teaser h2{ font-family:'Fraunces',serif; font-size:clamp(1.7rem,3.5vw,2.3rem); margin-bottom:16px; }
 .intro-teaser p{ color:var(--ink-soft); margin-bottom:14px; }
@@ -558,7 +558,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   .section-head{ margin-bottom:30px; }
   .values{ padding:48px 0; }
-  .intro-teaser{ padding:10px 0 56px; }
+  .intro-teaser{ padding-block:10px 56px; }
   .cta-banner{ padding:40px 22px; margin:20px 0 56px; border-radius:18px; }
   .testimonials{ padding:10px 0 56px; }
   .steps-grid{ gap:34px; }
