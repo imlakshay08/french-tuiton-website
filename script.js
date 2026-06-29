@@ -341,8 +341,20 @@ function renderProducts(containerId) {
       }
 
       container.innerHTML = products.map(function (p) {
+        var level = (p.level == null ? "" : String(p.level)).trim();
         return (
           '<div class="product-card">' +
+            // decorative "exercise-book" preview (no real content — pure brand styling)
+            '<div class="product-thumb" aria-hidden="true">' +
+              '<div class="thumb-head">' +
+                '<span class="thumb-label">Exercice</span>' +
+                '<span class="thumb-stamp">FR</span>' +
+              "</div>" +
+              '<div class="thumb-row"></div>' +
+              '<div class="thumb-row short"></div>' +
+              '<div class="thumb-row"></div>' +
+            "</div>" +
+            (level ? '<span class="tag">' + escapeHtml(level) + "</span>" : "") +
             "<h3>" + escapeHtml(p.title) + "</h3>" +
             "<p>" + escapeHtml(p.description) + "</p>" +
             '<div class="product-price">' +

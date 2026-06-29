@@ -533,8 +533,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .testimonials{ padding:10px 0 56px; }
   .steps-grid{ gap:34px; }
 
-  /* product cards: a touch more breathing room + clearer price row */
-  .product-card{ padding:22px; }
+  /* product cards: clearer price row on narrow screens */
   .product-price{ flex-wrap:wrap; }
   .product-price .btn-buy{ flex:1 1 auto; justify-content:center; }
 
