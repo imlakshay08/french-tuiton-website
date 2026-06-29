@@ -10,7 +10,7 @@ const API_BASE = "https://worksheet-store-backend-production.up.railway.app";
 // PayPal REST app Client ID (PUBLIC — safe to ship in the storefront).
 // Sandbox client ID while testing; swap for the LIVE client ID to go live.
 // Leave the REPLACE placeholder to disable PayPal buttons entirely.
-const PAYPAL_CLIENT_ID = "ARPSyWPGKwTP1anPYRPJoiVBb7OK3tNjMgRUe16KK7miGfaW4g7Ea8Lu1t80rWN_wYxmnAT-gWz2b4Nq";
+const PAYPAL_CLIENT_ID = "AQUbJzZusqVW6a06RR71LwKAefAe8BcTDJZGC1owGbOl6kOgqv-6OZdRpSLPIqT2hyNbRewM1mvgPSvv";
 
 let phoneIti = null;        // intl-tel-input instance, set up on load
 let paypalLocalOrderId = null; // our backend Order id for the in-progress PayPal checkout
