@@ -195,8 +195,21 @@ function collectCheckoutPayload() {
   };
 
   if (!payload.name) { showError("Please enter your full name."); return null; }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) { showError("Please enter a valid email address."); return null; }
-  if (phoneInput.value.replace(/\D/g, "").length < 5) { showError("Please enter a valid phone number."); return null; }
+  if (payload.name.length > 100) { showError("Please enter a shorter name."); return null; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email) || payload.email.length > 150) {
+    showError("Please enter a valid email address."); return null;
+  }
+
+  // Country-aware phone check: when intl-tel-input's utils have loaded, validate
+  // the number against the selected country's rules (correct digit count, etc.).
+  // Fall back to a basic length check if utils aren't ready yet.
+  if (window.intlTelInputUtils && phoneIti && typeof phoneIti.isValidNumber === "function") {
+    if (!phoneIti.isValidNumber()) {
+      showError("Please enter a valid phone number for the country you selected."); return null;
+    }
+  } else if (phoneInput.value.replace(/\D/g, "").length < 5) {
+    showError("Please enter a valid phone number."); return null;
+  }
 
   return payload;
 }
