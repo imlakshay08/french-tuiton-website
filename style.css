@@ -542,7 +542,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .footer-legal a:hover{ color:var(--red); }
 
 /* ---------- "Powered by" credit ---------- */
-.footer-credit{ text-align:center; margin-top:14px; font-size:0.8rem; color:var(--ink-soft); }
+.footer-credit{ text-align:center; margin-top:14px; font-size:0.9rem; color:var(--ink-soft); }
 .footer-credit a{ color:var(--ink); font-weight:600; text-decoration:none; border-bottom:1.5px solid var(--red); padding-bottom:1px; }
 .footer-credit a:hover{ color:var(--red); }
 
