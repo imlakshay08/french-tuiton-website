@@ -485,6 +485,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .pay-region-btn.active{ background:var(--ink); color:var(--paper); }
 .pay-region-btn.active:hover{ color:var(--paper); }
 
+/* in-app browser notice (Instagram/FB webviews break payment popups) */
+.inapp-notice{
+  position:relative; background:#fdf3e3; border:1.5px solid var(--gold);
+  border-radius:12px; padding:14px 40px 14px 16px; margin-bottom:18px;
+}
+.inapp-title{ font-family:'Fraunces',serif; font-size:1rem; font-weight:700; color:var(--ink); margin-bottom:6px; }
+.inapp-text{ font-size:0.85rem; color:var(--ink-soft); margin-bottom:12px; }
+.inapp-copy{
+  background:var(--ink); color:var(--paper); border:1.5px solid var(--ink);
+  border-radius:999px; padding:9px 18px; font-size:0.86rem; font-weight:600;
+  font-family:inherit; cursor:pointer; transition:background .15s, border-color .15s;
+}
+.inapp-copy:hover{ background:var(--red); border-color:var(--red); }
+.inapp-dismiss{
+  position:absolute; top:8px; right:10px; background:none; border:none;
+  font-size:1.3rem; line-height:1; color:var(--ink-soft); cursor:pointer;
+}
+.inapp-dismiss:hover{ color:var(--red); }
+
 .co-row{ display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
 .co-row label{ font-size:0.85rem; font-weight:600; }
 .co-row .req{ color:var(--red); }

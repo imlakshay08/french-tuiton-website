@@ -17,12 +17,54 @@ let paypalLocalOrderId = null; // our backend Order id for the in-progress PayPa
 let productsBySlug = {};    // slug -> product, so the details modal can look one up
 let currentCheckout = {};   // { slug, title, price, priceUsd } for the open checkout
 let payMode = "inr";        // "inr" -> Razorpay ₹  |  "usd" -> PayPal $
+let inappDismissed = false; // buyer closed the "open in browser" notice this session
 
 /* ---------- small HTML-escaping helper ---------- */
 function escapeHtml(str) {
   return String(str == null ? "" : str)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/* ---------- in-app browser handling ----------
+   Instagram/Facebook/etc. open links in an embedded webview, not the real
+   browser. Payment popups (esp. PayPal) frequently break there, so we detect it
+   and nudge the buyer to open the page in Safari/Chrome. */
+function isInAppBrowser() {
+  var ua = navigator.userAgent || navigator.vendor || "";
+  var signatures = [
+    "Instagram", "FBAN", "FBAV", "FB_IAB", "FBIOS",   // Instagram / Facebook
+    "Line/", "Twitter", "Snapchat", "Pinterest",       // other social apps
+    "musical_ly", "Bytedance", "TikTok", "LinkedInApp",
+    "; wv)"                                             // generic Android WebView
+  ];
+  for (var i = 0; i < signatures.length; i++) {
+    if (ua.indexOf(signatures[i]) !== -1) return true;
+  }
+  return false;
+}
+
+/* Copy the current page URL so the buyer can paste it into a real browser. */
+function copyCheckoutLink() {
+  var url = window.location.href;
+  var btn = document.getElementById("inapp-copy");
+  var done = function () { if (btn) btn.textContent = "Link copied ✓ — paste in Safari / Chrome"; };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done).catch(function () { fallbackCopy(url); done(); });
+  } else {
+    fallbackCopy(url); done();
+  }
+}
+
+function fallbackCopy(text) {
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try { document.execCommand("copy"); } catch (e) { /* nothing else we can do */ }
+  document.body.removeChild(ta);
 }
 
 /* =========================================================
@@ -105,6 +147,16 @@ function setupCheckout() {
   var usdBtn = document.getElementById("pay-usd");
   if (inrBtn) inrBtn.addEventListener("click", function () { payMode = "inr"; applyPaymentMethod(); });
   if (usdBtn) usdBtn.addEventListener("click", function () { payMode = "usd"; applyPaymentMethod(); });
+
+  // "Open in browser" notice for in-app webviews (Instagram etc.).
+  var copyBtn = document.getElementById("inapp-copy");
+  if (copyBtn) copyBtn.addEventListener("click", copyCheckoutLink);
+  var dismissBtn = document.getElementById("inapp-dismiss");
+  if (dismissBtn) dismissBtn.addEventListener("click", function () {
+    inappDismissed = true;
+    var notice = document.getElementById("inapp-notice");
+    if (notice) notice.hidden = true;
+  });
 
   // Guess the buyer's country from their IP so international visitors are shown
   // PayPal (and Indian visitors Razorpay) automatically — no self-selection.
@@ -341,6 +393,10 @@ function openCheckout(slug, title, price, priceUsd) {
   // Default the ₹/$ choice from the detected country, then show that method.
   setPayModeFromCountry();
   applyPaymentMethod();
+
+  // Nudge in-app-browser buyers (Instagram etc.) to open in a real browser.
+  var notice = document.getElementById("inapp-notice");
+  if (notice) notice.hidden = !(isInAppBrowser() && !inappDismissed);
 
   // reset to the form view (in case a previous success is showing)
   document.getElementById("checkout-form").hidden = false;
