@@ -224,7 +224,15 @@ function renderPaypalButtons() {
   window.paypal.Buttons({
     style: { layout: "vertical", color: "gold", shape: "pill", label: "paypal", tagline: false },
 
-    // Validate the form, create our Order + a PayPal order, hand its id back.
+    // Validate BEFORE PayPal opens its window, so an empty form shows the exact
+    // field error ("Please enter your full name") instead of a generic failure,
+    // and the popup doesn't flash open and close.
+    onClick: function (data, actions) {
+      var payload = collectCheckoutPayload(); // shows the specific error if invalid
+      return payload ? actions.resolve() : actions.reject();
+    },
+
+    // Create our Order + a PayPal order, hand its id back.
     createOrder: function () {
       var payload = collectCheckoutPayload();
       if (!payload) return Promise.reject(new Error("checkout form invalid"));
@@ -264,7 +272,12 @@ function renderPaypalButtons() {
 
     onError: function (err) {
       console.error("PayPal error:", err);
-      showError("PayPal couldn't complete the payment. Please try again, or use the option above.");
+      // Don't clobber a specific message (e.g. a validation or backend error)
+      // that's already on screen with the generic one.
+      var errorBox = document.getElementById("checkout-error");
+      if (errorBox && errorBox.hidden) {
+        showError("PayPal couldn't complete the payment. Please try again, or use the option above.");
+      }
     }
   }).render("#paypal-button-container");
 }
