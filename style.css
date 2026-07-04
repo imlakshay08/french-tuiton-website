@@ -472,6 +472,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .checkout-summary span{ color:var(--ink-soft); font-size:0.95rem; }
 .checkout-summary strong{ font-family:'Fraunces',serif; font-size:1.6rem; color:var(--red); }
 
+/* pay-from region toggle (₹ India / $ International) */
+.pay-region{ margin-top:14px; }
+.pay-region-hint{ font-size:0.78rem; color:var(--ink-soft); margin-bottom:6px; }
+.pay-region-toggle{ display:flex; gap:4px; background:var(--paper-deep); border:1.5px solid #e0d8c5; border-radius:999px; padding:4px; }
+.pay-region-btn{
+  flex:1; border:none; background:none; cursor:pointer; font-family:inherit;
+  font-size:0.85rem; font-weight:600; color:var(--ink-soft); padding:9px 10px;
+  border-radius:999px; transition:background .15s, color .15s;
+}
+.pay-region-btn:hover{ color:var(--ink); }
+.pay-region-btn.active{ background:var(--ink); color:var(--paper); }
+.pay-region-btn.active:hover{ color:var(--paper); }
+
 .co-row{ display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
 .co-row label{ font-size:0.85rem; font-weight:600; }
 .co-row .req{ color:var(--red); }

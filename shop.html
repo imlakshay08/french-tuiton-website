@@ -105,6 +105,13 @@
         <span id="checkout-product">Worksheet</span>
         <strong id="checkout-amount">₹0</strong>
       </div>
+      <div class="pay-region" id="pay-region" hidden>
+        <p class="pay-region-hint">Where are you paying from?</p>
+        <div class="pay-region-toggle" role="group" aria-label="Where are you paying from?">
+          <button type="button" class="pay-region-btn" data-mode="inr" id="pay-inr">India · ₹</button>
+          <button type="button" class="pay-region-btn" data-mode="usd" id="pay-usd">International · $</button>
+        </div>
+      </div>
     </div>
 
     <form id="checkout-form" novalidate>
@@ -161,7 +168,7 @@
       <div id="paypal-section" hidden style="margin-top:18px;">
         <div style="display:flex;align-items:center;gap:12px;color:var(--ink-soft);font-size:13px;margin:6px 0 14px;">
           <span style="flex:1;height:1px;background:#e3d8bf;"></span>
-          <span>paying from outside India?</span>
+          <span>Secure international checkout</span>
           <span style="flex:1;height:1px;background:#e3d8bf;"></span>
         </div>
         <p style="text-align:center;font-size:13px;color:var(--ink-soft);margin:0 0 12px;">

@@ -15,6 +15,8 @@ const PAYPAL_CLIENT_ID = "AQUbJzZusqVW6a06RR71LwKAefAe8BcTDJZGC1owGbOl6kOgqv-6OZ
 let phoneIti = null;        // intl-tel-input instance, set up on load
 let paypalLocalOrderId = null; // our backend Order id for the in-progress PayPal checkout
 let productsBySlug = {};    // slug -> product, so the details modal can look one up
+let currentCheckout = {};   // { slug, title, price, priceUsd } for the open checkout
+let payMode = "inr";        // "inr" -> Razorpay ₹  |  "usd" -> PayPal $
 
 /* ---------- small HTML-escaping helper ---------- */
 function escapeHtml(str) {
@@ -91,7 +93,22 @@ function setupCheckout() {
     });
     countrySelect.innerHTML = options.join("");
     countrySelect.value = "India";
+    // When the buyer changes their country, re-pick the payment method.
+    countrySelect.addEventListener("change", function () {
+      setPayModeFromCountry();
+      applyPaymentMethod();
+    });
   }
+
+  // The ₹ / $ toggle lets VPN users / travellers override the auto-detection.
+  var inrBtn = document.getElementById("pay-inr");
+  var usdBtn = document.getElementById("pay-usd");
+  if (inrBtn) inrBtn.addEventListener("click", function () { payMode = "inr"; applyPaymentMethod(); });
+  if (usdBtn) usdBtn.addEventListener("click", function () { payMode = "usd"; applyPaymentMethod(); });
+
+  // Guess the buyer's country from their IP so international visitors are shown
+  // PayPal (and Indian visitors Razorpay) automatically — no self-selection.
+  detectBuyerCountry();
 
   // Close interactions
   document.getElementById("checkout-close").addEventListener("click", closeCheckout);
@@ -104,6 +121,87 @@ function setupCheckout() {
 
   // International rail (PayPal). No-op if no client id is configured.
   setupPaypal();
+}
+
+/* Look up the visitor's country from their IP and pre-select it, so the right
+   payment method shows up front. Fails silently — if the lookup doesn't work,
+   we default to India/Razorpay and the buyer can still change their country. */
+function detectBuyerCountry() {
+  fetch("https://get.geojs.io/v1/ip/country.json")
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      var iso2 = data && data.country ? String(data.country).toLowerCase() : "";
+      if (!iso2 || iso2 === "in") return; // default is already India
+
+      // Move the phone field's country too, so the dial code matches.
+      if (phoneIti && phoneIti.setCountry) phoneIti.setCountry(iso2);
+
+      // Pre-select the matching name in the address Country dropdown.
+      var countrySelect = document.getElementById("co-country");
+      if (countrySelect && window.intlTelInputGlobals) {
+        var match = window.intlTelInputGlobals.getCountryData().filter(function (c) {
+          return c.iso2 === iso2;
+        })[0];
+        if (match) countrySelect.value = match.name;
+      }
+      setPayModeFromCountry();
+      applyPaymentMethod();
+    })
+    .catch(function () { /* offline or blocked — keep the India default */ });
+}
+
+/* Default the ₹/$ mode from the currently selected country. */
+function setPayModeFromCountry() {
+  var countrySelect = document.getElementById("co-country");
+  var country = countrySelect ? countrySelect.value : "India";
+  payMode = (country === "India" || country === "") ? "inr" : "usd";
+}
+
+/* Show exactly one payment method, driven by payMode:
+   "inr" -> Razorpay in ₹   |   "usd" -> PayPal in $.
+   The ₹/$ toggle only appears when the worksheet has an international ($) price
+   — otherwise only ₹ is possible, so there's no choice to offer. */
+function applyPaymentMethod() {
+  // Nothing to show until a worksheet's checkout has been opened.
+  if (currentCheckout.price == null && currentCheckout.priceUsd == null) return;
+
+  var hasUsd = currentCheckout.priceUsd !== "" && currentCheckout.priceUsd != null;
+  if (!hasUsd) payMode = "inr"; // no $ price set -> ₹ is the only option
+
+  var razorpayBtn = document.getElementById("checkout-submit");
+  var trust = document.querySelector(".checkout-trust");
+  var paypalSection = document.getElementById("paypal-section");
+  var amountEl = document.getElementById("checkout-amount");
+
+  // Region toggle: only meaningful when both currencies are available.
+  var region = document.getElementById("pay-region");
+  if (region) region.hidden = !hasUsd;
+  var inrBtn = document.getElementById("pay-inr");
+  var usdBtn = document.getElementById("pay-usd");
+  if (inrBtn && usdBtn) {
+    inrBtn.classList.toggle("active", payMode === "inr");
+    usdBtn.classList.toggle("active", payMode === "usd");
+    inrBtn.setAttribute("aria-pressed", payMode === "inr" ? "true" : "false");
+    usdBtn.setAttribute("aria-pressed", payMode === "usd" ? "true" : "false");
+  }
+
+  if (payMode === "usd" && hasUsd) {
+    // Pay in dollars: PayPal only.
+    if (razorpayBtn) razorpayBtn.hidden = true;
+    if (trust) trust.hidden = true;
+    if (paypalSection) {
+      document.getElementById("paypal-amount").textContent = "$" + currentCheckout.priceUsd;
+      paypalSection.hidden = false;
+    }
+    if (amountEl) amountEl.textContent = "$" + currentCheckout.priceUsd;
+  } else {
+    // Pay in rupees: Razorpay only.
+    if (razorpayBtn) razorpayBtn.hidden = false;
+    if (trust) trust.hidden = false;
+    if (paypalSection) paypalSection.hidden = true;
+    if (amountEl) amountEl.textContent = "₹" + currentCheckout.price;
+    document.getElementById("checkout-amount-btn").textContent = "₹" + currentCheckout.price;
+  }
 }
 
 /* Load the PayPal JS SDK and render its buttons into the checkout modal. */
@@ -222,21 +320,14 @@ function openCheckout(slug, title, price, priceUsd) {
   if (!overlay) return;
 
   paypalLocalOrderId = null;
+  currentCheckout = { slug: slug, title: title, price: price, priceUsd: priceUsd };
   document.getElementById("checkout-slug").value = slug;
   document.getElementById("checkout-product").textContent = title;
-  document.getElementById("checkout-amount").textContent = "₹" + price;
   document.getElementById("checkout-amount-btn").textContent = "₹" + price;
 
-  // Show the PayPal rail only when this worksheet has an international price.
-  var paypalSection = document.getElementById("paypal-section");
-  if (paypalSection) {
-    if (priceUsd) {
-      document.getElementById("paypal-amount").textContent = "$" + priceUsd;
-      paypalSection.hidden = false;
-    } else {
-      paypalSection.hidden = true;
-    }
-  }
+  // Default the ₹/$ choice from the detected country, then show that method.
+  setPayModeFromCountry();
+  applyPaymentMethod();
 
   // reset to the form view (in case a previous success is showing)
   document.getElementById("checkout-form").hidden = false;
@@ -270,6 +361,11 @@ function showError(message) {
    ========================================================= */
 function submitCheckout(e) {
   e.preventDefault();
+
+  // For international buyers the Razorpay button is hidden and PayPal is the
+  // only method — don't let an Enter keypress start a ₹ Razorpay order.
+  var submitBtnEl = document.getElementById("checkout-submit");
+  if (submitBtnEl && submitBtnEl.hidden) return;
 
   var payload = collectCheckoutPayload();
   if (!payload) return;
