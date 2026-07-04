@@ -586,7 +586,25 @@ function openDetails(slug) {
 
   document.getElementById("details-title").textContent = p.title;
   document.getElementById("details-price").textContent = "₹" + p.price;
-  document.getElementById("details-body").innerHTML = formatDescription(p.description);
+
+  // "What's inside": page count + a curated page-1 preview (if the admin added
+  // one), teased with a lock, then the formatted description.
+  var pages = (p.page_count == null || p.page_count === "") ? "" : String(p.page_count);
+  var previewHtml = "";
+  if (p.preview_url) {
+    previewHtml =
+      '<figure class="details-preview">' +
+        '<img src="' + escapeHtml(p.preview_url) + '" alt="Preview of page 1" loading="lazy">' +
+        '<figcaption class="details-preview-lock">🔒 ' +
+          (pages ? "Buy to unlock all " + escapeHtml(pages) + " pages" : "Full worksheet after purchase") +
+        "</figcaption>" +
+      "</figure>";
+  }
+  var pagesHtml = pages
+    ? '<p class="details-pages">📄 ' + escapeHtml(pages) + " pages · printable PDF with full answer key</p>"
+    : "";
+  document.getElementById("details-body").innerHTML =
+    previewHtml + pagesHtml + formatDescription(p.description);
 
   var buyBtn = document.getElementById("details-buy");
   buyBtn.onclick = function () {
@@ -636,6 +654,7 @@ function renderProducts(containerId) {
         productsBySlug[p.slug] = p;
         var level = (p.level == null ? "" : String(p.level)).trim();
         var desc = p.description == null ? "" : String(p.description);
+        var pages = (p.page_count == null || p.page_count === "") ? "" : String(p.page_count);
         return (
           '<div class="product-card">' +
             // decorative "exercise-book" preview (no real content — pure brand styling)
@@ -650,6 +669,7 @@ function renderProducts(containerId) {
             "</div>" +
             (level ? '<span class="tag">' + escapeHtml(level) + "</span>" : "") +
             "<h3>" + escapeHtml(p.title) + "</h3>" +
+            (pages ? '<p class="product-pages">📄 ' + escapeHtml(pages) + " pages</p>" : "") +
             "<p>" + escapeHtml(descTeaser(desc)) + "</p>" +
             (productHasDetails(desc)
               ? '<button class="product-more" type="button" data-details-slug="' +
