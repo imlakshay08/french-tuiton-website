@@ -601,7 +601,7 @@ function openDetails(slug) {
       "</figure>";
   }
   var pagesHtml = pages
-    ? '<p class="details-pages">📄 ' + escapeHtml(pages) + " pages · printable PDF with full answer key</p>"
+    ? '<p class="details-pages">📄 ' + escapeHtml(pages) + " pages · </p>"
     : "";
   document.getElementById("details-body").innerHTML =
     previewHtml + pagesHtml + formatDescription(p.description);
