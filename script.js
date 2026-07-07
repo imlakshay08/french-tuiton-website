@@ -26,6 +26,31 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+/* ---------- Google Analytics ecommerce events ----------
+   Fire GA4 funnel events so Analytics can show conversion + revenue, not just
+   page views. No-op if the gtag tag isn't loaded. */
+function track(name, params) {
+  if (window.gtag) {
+    try { window.gtag("event", name, params || {}); } catch (e) { /* ignore */ }
+  }
+}
+
+/* Build the { currency, value, items } payload for the product in checkout,
+   in whichever currency the buyer is actually paying. */
+function ecommercePayload(p, usd) {
+  var value = usd ? Number(p.priceUsd || p.price_usd) : Number(p.price);
+  return {
+    currency: usd ? "USD" : "INR",
+    value: isNaN(value) ? 0 : value,
+    items: [{
+      item_id: p.slug,
+      item_name: p.title,
+      price: isNaN(value) ? 0 : value,
+      quantity: 1
+    }]
+  };
+}
+
 /* ---------- in-app browser handling ----------
    Instagram/Facebook/etc. open links in an embedded webview, not the real
    browser. Payment popups (esp. PayPal) frequently break there, so we detect it
@@ -394,6 +419,8 @@ function openCheckout(slug, title, price, priceUsd) {
   setPayModeFromCountry();
   applyPaymentMethod();
 
+  track("begin_checkout", ecommercePayload(currentCheckout, payMode === "usd"));
+
   // Nudge in-app-browser buyers (Instagram etc.) to open in a real browser.
   var notice = document.getElementById("inapp-notice");
   if (notice) notice.hidden = !(isInAppBrowser() && !inappDismissed);
@@ -497,6 +524,11 @@ function showCheckoutSuccess(email) {
   var paypalSection = document.getElementById("paypal-section");
   if (paypalSection) paypalSection.hidden = true;
   document.getElementById("checkout-success").hidden = false;
+
+  // Report the sale to GA4 so revenue + conversion show up in reports.
+  var payload = ecommercePayload(currentCheckout, payMode === "usd");
+  payload.transaction_id = (currentCheckout.slug || "order") + "-" + Date.now();
+  track("purchase", payload);
 }
 
 /* =========================================================
@@ -578,6 +610,8 @@ function openDetails(slug) {
   var overlay = document.getElementById("details-overlay");
   var p = productsBySlug[slug];
   if (!overlay || !p) return;
+
+  track("view_item", ecommercePayload(p, false));
 
   var level = (p.level == null ? "" : String(p.level)).trim();
   var levelEl = document.getElementById("details-level");
