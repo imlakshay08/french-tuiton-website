@@ -537,6 +537,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .co-grid{ display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
 @media (max-width:520px){ .co-grid{ grid-template-columns:1fr; } }
 
+/* Optional billing-address block: collapsed by default so the checkout shows
+   just name / email / phone. Buyers who want an invoice can expand it. */
+.co-optional{ margin:2px 0 16px; }
+.co-optional > summary{
+  list-style:none; cursor:pointer; user-select:none;
+  font-size:0.85rem; font-weight:600; color:var(--red);
+  padding:4px 0; display:flex; align-items:center; gap:8px;
+}
+.co-optional > summary::-webkit-details-marker{ display:none; }
+.co-optional > summary::before{ content:"+"; font-weight:700; font-size:1.05rem; line-height:1; }
+.co-optional[open] > summary::before{ content:"–"; }
+.co-optional-note{ font-weight:400; color:var(--ink-soft); font-size:0.78rem; }
+.co-optional[open] > summary{ margin-bottom:12px; }
+
 /* make intl-tel-input fill its row and float above the modal */
 .iti{ width:100%; }
 .iti__country-list{ z-index:1100; }
