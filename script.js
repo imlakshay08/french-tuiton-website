@@ -35,9 +35,19 @@ function track(name, params) {
   }
 }
 
-/* Build the { currency, value, items } payload for the product in checkout,
-   in whichever currency the buyer is actually paying. */
+/* Build the { currency, value, items } payload for GA4, in whichever currency
+   the buyer is actually paying. Accepts either a single product object or a
+   checkout aggregate carrying an `items` array (cart checkout). */
 function ecommercePayload(p, usd) {
+  if (p && p.items && p.items.length) {
+    var line = p.items.map(function (it) {
+      var v = usd ? Number(it.priceUsd) : Number(it.price);
+      return { item_id: it.slug, item_name: it.title, price: isNaN(v) ? 0 : v, quantity: 1 };
+    });
+    var total = line.reduce(function (s, it) { return s + it.price; }, 0);
+    return { currency: usd ? "USD" : "INR", value: total, items: line };
+  }
+
   var value = usd ? Number(p.priceUsd || p.price_usd) : Number(p.price);
   return {
     currency: usd ? "USD" : "INR",
@@ -93,6 +103,164 @@ function fallbackCopy(text) {
 }
 
 /* =========================================================
+   CART  (localStorage; a set of DISTINCT worksheets, no quantities —
+   a PDF is something you own or don't. Prices are display-only; the
+   backend re-snapshots the authoritative price at order creation.)
+   ========================================================= */
+var CART_KEY = "fwh_cart_v1";
+
+function getCart() {
+  try {
+    var c = JSON.parse(localStorage.getItem(CART_KEY));
+    return Array.isArray(c) ? c : [];
+  } catch (e) { return []; }
+}
+
+function saveCart(items) {
+  localStorage.setItem(CART_KEY, JSON.stringify(items));
+  updateCartBadge();
+}
+
+function cartHas(slug) {
+  return getCart().some(function (i) { return i.slug === slug; });
+}
+
+function addToCart(item) {
+  var c = getCart();
+  if (!c.some(function (i) { return i.slug === item.slug; })) c.push(item);
+  saveCart(c);
+}
+
+function removeFromCart(slug) {
+  saveCart(getCart().filter(function (i) { return i.slug !== slug; }));
+}
+
+function clearPurchased(slugs) {
+  saveCart(getCart().filter(function (i) { return slugs.indexOf(i.slug) === -1; }));
+}
+
+function updateCartBadge() {
+  var badge = document.getElementById("cart-badge");
+  if (!badge) return;
+  var n = getCart().length;
+  badge.textContent = n;
+  badge.hidden = n === 0;
+}
+
+var CART_DRAWER_HTML =
+  '<div class="cart-overlay" id="cart-overlay" aria-hidden="true">' +
+    '<aside class="cart-panel" role="dialog" aria-modal="true" aria-label="Your cart">' +
+      '<div class="cart-head">' +
+        '<h3>Your cart</h3>' +
+        '<button class="checkout-close" id="cart-close" type="button" aria-label="Close cart">&times;</button>' +
+      '</div>' +
+      '<div class="cart-items" id="cart-items"></div>' +
+      '<div class="cart-foot" id="cart-foot">' +
+        '<div class="cart-subtotal"><span>Subtotal</span><strong id="cart-subtotal">₹0</strong></div>' +
+        '<button class="btn btn-buy" id="cart-checkout" type="button">Checkout</button>' +
+        '<button class="cart-continue" id="cart-continue" type="button">Continue shopping</button>' +
+      '</div>' +
+    '</aside>' +
+  '</div>';
+
+/* Build the header cart button + drawer, wire events. Runs on any page that
+   loads script.js (the shopping pages). */
+function setupCart() {
+  var header = document.querySelector(".header-inner");
+  if (!header) return;
+
+  if (!document.getElementById("cart-btn")) {
+    var btn = document.createElement("button");
+    btn.className = "cart-btn";
+    btn.id = "cart-btn";
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Open cart");
+    btn.innerHTML = '<span class="cart-ico" aria-hidden="true">🛒</span><span class="cart-badge" id="cart-badge" hidden>0</span>';
+    var toggle = header.querySelector(".nav-toggle");
+    header.insertBefore(btn, toggle || null);
+  }
+
+  if (!document.getElementById("cart-overlay")) {
+    var holder = document.createElement("div");
+    holder.innerHTML = CART_DRAWER_HTML;
+    document.body.appendChild(holder.firstChild);
+  }
+
+  document.getElementById("cart-btn").addEventListener("click", openCart);
+  document.getElementById("cart-close").addEventListener("click", closeCart);
+  document.getElementById("cart-continue").addEventListener("click", closeCart);
+  document.getElementById("cart-checkout").addEventListener("click", cartCheckout);
+  var overlay = document.getElementById("cart-overlay");
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeCart(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && overlay.classList.contains("open")) closeCart();
+  });
+
+  updateCartBadge();
+
+  // Deep link from another page's cart button: shop.html?cart=1 opens the cart.
+  if (/[?&]cart=1/.test(window.location.search)) openCart();
+}
+
+function openCart() {
+  renderCart();
+  var overlay = document.getElementById("cart-overlay");
+  if (!overlay) return;
+  overlay.classList.add("open");
+  overlay.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+}
+
+function closeCart() {
+  var overlay = document.getElementById("cart-overlay");
+  if (!overlay) return;
+  overlay.classList.remove("open");
+  overlay.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+}
+
+function renderCart() {
+  var wrap = document.getElementById("cart-items");
+  var foot = document.getElementById("cart-foot");
+  if (!wrap) return;
+
+  var cart = getCart();
+  if (!cart.length) {
+    wrap.innerHTML = '<p class="cart-empty">Your cart is empty.</p>';
+    if (foot) foot.hidden = true;
+    return;
+  }
+
+  if (foot) foot.hidden = false;
+  wrap.innerHTML = cart.map(function (i) {
+    return '<div class="cart-item">' +
+      '<div class="cart-item-info">' +
+        '<div class="cart-item-title">' + escapeHtml(i.title) + "</div>" +
+        '<div class="cart-item-price">₹' + escapeHtml(i.price) + "</div>" +
+      "</div>" +
+      '<button class="cart-remove" type="button" data-remove-slug="' + escapeHtml(i.slug) + '">Remove</button>' +
+      "</div>";
+  }).join("");
+
+  var total = cart.reduce(function (s, i) { return s + Number(i.price || 0); }, 0);
+  document.getElementById("cart-subtotal").textContent = "₹" + total;
+}
+
+/* Checkout the whole cart. On a page without the checkout modal, bounce to the
+   shop with the cart open. */
+function cartCheckout() {
+  var cart = getCart();
+  if (!cart.length) return;
+
+  if (!document.getElementById("checkout-overlay")) {
+    window.location.href = "shop.html?cart=1";
+    return;
+  }
+  closeCart();
+  startCheckout(cart);
+}
+
+/* =========================================================
    SETUP (runs once the page is ready)
    ========================================================= */
 document.addEventListener("DOMContentLoaded", function () {
@@ -132,6 +300,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   setupCheckout();
+  setupCart();
 });
 
 /* Initialise the checkout modal: phone input, country list, and events. */
@@ -371,7 +540,7 @@ function collectCheckoutPayload() {
   }
 
   var payload = {
-    product_slug: document.getElementById("checkout-slug").value,
+    items:        (currentCheckout.items || []).map(function (i) { return { slug: i.slug }; }),
     name:         document.getElementById("co-name").value.trim(),
     email:        document.getElementById("co-email").value.trim(),
     phone:        (dialCode + phoneInput.value.trim()).trim(),
@@ -405,15 +574,34 @@ function collectCheckoutPayload() {
 /* =========================================================
    OPEN / CLOSE
    ========================================================= */
+/* Single-worksheet "Buy now" — a one-item checkout. */
 function openCheckout(slug, title, price, priceUsd) {
+  startCheckout([{ slug: slug, title: title, price: price, priceUsd: priceUsd }]);
+}
+
+/* Open the checkout modal for one OR many worksheets. `items` is an array of
+   { slug, title, price, priceUsd }. Amounts are summed; PayPal ($) is offered
+   only when every item has an international price. */
+function startCheckout(items) {
   var overlay = document.getElementById("checkout-overlay");
-  if (!overlay) return;
+  if (!overlay || !items || !items.length) return;
 
   paypalLocalOrderId = null;
-  currentCheckout = { slug: slug, title: title, price: price, priceUsd: priceUsd };
-  document.getElementById("checkout-slug").value = slug;
-  document.getElementById("checkout-product").textContent = title;
-  document.getElementById("checkout-amount-btn").textContent = "₹" + price;
+
+  var totalInr = items.reduce(function (s, i) { return s + Number(i.price || 0); }, 0);
+  var allUsd = items.every(function (i) { return i.priceUsd !== "" && i.priceUsd != null; });
+  var totalUsd = allUsd ? items.reduce(function (s, i) { return s + Number(i.priceUsd || 0); }, 0) : null;
+
+  currentCheckout = {
+    items: items,
+    slug: items.length === 1 ? items[0].slug : "cart",
+    title: items.length === 1 ? items[0].title : items.length + " worksheets",
+    price: totalInr,
+    priceUsd: totalUsd
+  };
+
+  document.getElementById("checkout-product").textContent = currentCheckout.title;
+  document.getElementById("checkout-amount-btn").textContent = "₹" + totalInr;
 
   // Default the ₹/$ choice from the detected country, then show that method.
   setPayModeFromCountry();
@@ -529,6 +717,11 @@ function showCheckoutSuccess(email) {
   var payload = ecommercePayload(currentCheckout, payMode === "usd");
   payload.transaction_id = (currentCheckout.slug || "order") + "-" + Date.now();
   track("purchase", payload);
+
+  // Empty the purchased worksheets from the cart (no-op for a "Buy now").
+  if (currentCheckout.items && currentCheckout.items.length) {
+    clearPurchased(currentCheckout.items.map(function (i) { return i.slug; }));
+  }
 }
 
 /* =========================================================
@@ -640,11 +833,21 @@ function openDetails(slug) {
   document.getElementById("details-body").innerHTML =
     previewHtml + pagesHtml + formatDescription(p.description);
 
+  var usd = p.price_usd == null ? "" : p.price_usd;
+
   var buyBtn = document.getElementById("details-buy");
   buyBtn.onclick = function () {
     closeDetails();
-    openCheckout(p.slug, p.title, p.price, p.price_usd == null ? "" : p.price_usd);
+    openCheckout(p.slug, p.title, p.price, usd);
   };
+
+  var addBtn = document.getElementById("details-add");
+  if (addBtn) {
+    addBtn.onclick = function () {
+      addToCart({ slug: p.slug, title: p.title, price: p.price, priceUsd: usd });
+      flashAdded(addBtn);
+    };
+  }
 
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
@@ -711,11 +914,18 @@ function renderProducts(containerId) {
               : "") +
             '<div class="product-price">' +
               '<div><span class="price-now">₹' + escapeHtml(p.price) + "</span></div>" +
-              '<button class="btn btn-buy" type="button"' +
-                ' data-slug="' + escapeHtml(p.slug) + '"' +
-                ' data-title="' + escapeHtml(p.title) + '"' +
-                ' data-price="' + escapeHtml(p.price) + '"' +
-                ' data-price-usd="' + escapeHtml(p.price_usd == null ? "" : p.price_usd) + '">Buy now</button>' +
+              '<div class="product-actions">' +
+                '<button class="btn btn-add add-cart" type="button"' +
+                  ' data-slug="' + escapeHtml(p.slug) + '"' +
+                  ' data-title="' + escapeHtml(p.title) + '"' +
+                  ' data-price="' + escapeHtml(p.price) + '"' +
+                  ' data-price-usd="' + escapeHtml(p.price_usd == null ? "" : p.price_usd) + '">Add to cart</button>' +
+                '<button class="btn btn-buy" type="button"' +
+                  ' data-slug="' + escapeHtml(p.slug) + '"' +
+                  ' data-title="' + escapeHtml(p.title) + '"' +
+                  ' data-price="' + escapeHtml(p.price) + '"' +
+                  ' data-price-usd="' + escapeHtml(p.price_usd == null ? "" : p.price_usd) + '">Buy now</button>' +
+              "</div>" +
             "</div>" +
           "</div>"
         );
@@ -730,16 +940,48 @@ function renderProducts(containerId) {
    modal when "See what's inside" is clicked. Delegated so it works for cards
    added dynamically, on both the homepage and the shop page. */
 document.addEventListener("click", function (e) {
+  var add = e.target.closest(".add-cart");
+  if (add && add.dataset.slug) {
+    addToCart({
+      slug: add.dataset.slug, title: add.dataset.title,
+      price: add.dataset.price, priceUsd: add.dataset.priceUsd
+    });
+    flashAdded(add);
+    return;
+  }
+
   var buy = e.target.closest(".btn-buy");
   if (buy && buy.dataset.slug) {
     openCheckout(buy.dataset.slug, buy.dataset.title, buy.dataset.price, buy.dataset.priceUsd);
     return;
   }
+
+  var remove = e.target.closest(".cart-remove");
+  if (remove && remove.dataset.removeSlug) {
+    removeFromCart(remove.dataset.removeSlug);
+    renderCart();
+    return;
+  }
+
   var more = e.target.closest(".product-more");
   if (more && more.dataset.detailsSlug) {
     openDetails(more.dataset.detailsSlug);
   }
 });
+
+/* Brief "Added ✓" confirmation on the button, then restore. */
+function flashAdded(btn) {
+  if (btn.dataset.flashing) return;
+  btn.dataset.flashing = "1";
+  var original = btn.textContent;
+  btn.textContent = "Added ✓";
+  btn.classList.add("is-added");
+  setTimeout(function () {
+    btn.textContent = original;
+    btn.classList.remove("is-added");
+    delete btn.dataset.flashing;
+  }, 1200);
+}
 
 /* Details modal close interactions (only present on pages with products). */
 (function () {

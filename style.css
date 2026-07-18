@@ -337,6 +337,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .btn-buy{ background:var(--red); border-color:var(--red); color:#fff; }
 .btn-buy:hover{ background:var(--ink); border-color:var(--ink); }
 
+/* Card actions: price on its own line, then Add-to-cart + Buy-now side by side. */
+.product-price{ flex-direction:column; align-items:stretch; }
+.product-actions{ display:flex; gap:10px; }
+.product-actions .btn{ flex:1; justify-content:center; padding:11px 10px; }
+.btn-add{ background:var(--paper); color:var(--ink); border-color:var(--ink); }
+.btn-add:hover{ background:var(--ink); color:var(--paper); }
+.btn-add.is-added{ background:#2f7d4f; border-color:#2f7d4f; color:#fff; }
+
+.details-actions{ display:flex; gap:10px; margin-top:8px; }
+.details-actions .btn{ flex:1; justify-content:center; }
+
 /* ---------- how to buy ---------- */
 .howtobuy-note{ text-align:center; color:var(--ink-soft); font-size:0.92rem; margin:-10px 0 50px; }
 
@@ -669,4 +680,64 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   }
   .checkout-close{ top:16px; right:14px; }
   .checkout-head h3, .details-head h3{ font-size:1.35rem; }
+}
+
+/* ============================================================
+   CART — header button + slide-in drawer
+   ============================================================ */
+.cart-btn{
+  position:relative; background:none; border:1.5px solid var(--ink); border-radius:8px;
+  width:44px; height:38px; font-size:1.05rem; cursor:pointer; color:var(--ink);
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+.cart-btn:hover{ border-color:var(--red); }
+.cart-ico{ line-height:1; }
+.cart-badge{
+  position:absolute; top:-8px; right:-8px; min-width:19px; height:19px; padding:0 5px;
+  border-radius:999px; background:var(--red); color:#fff; font-size:0.7rem; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Work Sans',sans-serif;
+}
+
+.cart-overlay{
+  position:fixed; inset:0; background:rgba(31,42,60,0.5);
+  display:none; justify-content:flex-end; z-index:300;
+}
+.cart-overlay.open{ display:flex; }
+.cart-panel{
+  width:400px; max-width:90vw; height:100%; background:var(--paper);
+  display:flex; flex-direction:column; box-shadow:-8px 0 30px rgba(0,0,0,0.2);
+  animation:cartIn .22s ease;
+}
+@keyframes cartIn{ from{ transform:translateX(30px); opacity:0; } to{ transform:none; opacity:1; } }
+@media (prefers-reduced-motion: reduce){ .cart-panel{ animation:none; } }
+
+.cart-head{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:20px 22px; border-bottom:1px solid #e3dccb;
+}
+.cart-head h3{ font-family:'Fraunces',serif; font-size:1.3rem; }
+.cart-head .checkout-close{ position:static; }
+
+.cart-items{ flex:1; overflow-y:auto; padding:6px 22px; }
+.cart-empty{ color:var(--ink-soft); text-align:center; padding:44px 0; }
+.cart-item{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:14px 0; border-bottom:1px dashed #e3dccb;
+}
+.cart-item-title{ font-weight:600; font-size:0.95rem; }
+.cart-item-price{ color:var(--ink-soft); font-size:0.88rem; margin-top:2px; }
+.cart-remove{
+  background:none; border:none; color:var(--red); font-size:0.8rem; cursor:pointer;
+  text-decoration:underline; padding:4px; flex-shrink:0;
+}
+
+.cart-foot{ padding:18px 22px; border-top:1px solid #e3dccb; background:var(--paper-deep); }
+.cart-subtotal{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+.cart-subtotal strong{ font-family:'Fraunces',serif; font-size:1.3rem; }
+.cart-foot .btn-buy{ width:100%; justify-content:center; }
+.cart-continue{
+  display:block; width:100%; text-align:center; margin-top:10px; background:none;
+  border:none; color:var(--ink-soft); font-size:0.85rem; cursor:pointer;
+  text-decoration:underline; padding:6px;
 }
