@@ -1,3 +1,10 @@
+/* Force HTTPS. The backend's CORS only trusts the https:// origin, so a page
+   opened over http:// can't fetch products (shows a blank "couldn't load").
+   Upgrade immediately. (localhost is left alone for local development.) */
+if (location.protocol === "http:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+  location.replace(location.href.replace(/^http:/, "https:"));
+}
+
 /* =========================================================
    CONFIG
    ========================================================= */
@@ -875,11 +882,7 @@ function renderProducts(containerId) {
 
   container.innerHTML = '<p style="color:var(--ink-soft);">Loading worksheets…</p>';
 
-  fetch(API_BASE + "/products", { headers: { "ngrok-skip-browser-warning": "true" } })
-    .then(function (res) {
-      if (!res.ok) throw new Error("Bad response");
-      return res.json();
-    })
+  fetchProductsWithRetry(1)
     .then(function (products) {
       if (!products.length) {
         container.innerHTML = '<p style="color:var(--ink-soft);">No worksheets available right now — check back soon!</p>';
@@ -932,7 +935,36 @@ function renderProducts(containerId) {
       }).join("");
     })
     .catch(function () {
-      container.innerHTML = '<p style="color:var(--ink-soft);">Couldn\'t load worksheets right now. Please refresh, or email us if this keeps happening.</p>';
+      container.innerHTML =
+        '<div style="color:var(--ink-soft); line-height:1.6;">' +
+          '<p>Couldn\'t load the worksheets just now — this is usually a momentary hiccup.</p>' +
+          '<p style="margin-top:12px;">' +
+            '<button type="button" onclick="renderProducts(\'' + containerId + '\')" ' +
+              'style="background:var(--red);color:#fff;border:none;border-radius:999px;padding:10px 24px;font:inherit;font-weight:600;cursor:pointer;">Try again</button>' +
+          '</p>' +
+          '<p style="margin-top:12px; font-size:0.9rem;">Still stuck? Make sure the address starts with <strong>https://</strong>, ' +
+            'or email <a href="mailto:frenchworksheethub@gmail.com" style="color:var(--red);">frenchworksheethub@gmail.com</a> ' +
+            'and we\'ll send your worksheet directly.</p>' +
+        '</div>';
+    });
+}
+
+/* Fetch the product list, retrying a few times with a short backoff. Most
+   "couldn't load" cases are a backend cold-start or a brief network blip on the
+   visitor's side — a silent retry rides those out instead of failing hard. */
+function fetchProductsWithRetry(attempt) {
+  return fetch(API_BASE + "/products")
+    .then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    })
+    .catch(function (err) {
+      if (attempt < 3) {
+        return new Promise(function (resolve) {
+          setTimeout(function () { resolve(fetchProductsWithRetry(attempt + 1)); }, attempt * 1200);
+        });
+      }
+      throw err;
     });
 }
 
