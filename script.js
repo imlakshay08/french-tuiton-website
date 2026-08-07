@@ -744,6 +744,16 @@ function isBullet(line) {
   return /^\s*[•\-\*]\s+/.test(line);
 }
 
+/* Convert inline Markdown emphasis on ALREADY-ESCAPED text, so descriptions
+   pasted in any common Markdown style render cleanly instead of showing raw
+   markers. Only **bold** / __bold__ (single * is reserved for bullets). Safe
+   because it only wraps already-escaped content in <strong>. */
+function inlineFmt(escaped) {
+  return escaped
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/__(.+?)__/g, "<strong>$1</strong>");
+}
+
 /* Short teaser for the card: the first real line, capped so tall cards don't
    push the price/buy button down the page. The full text lives in the modal. */
 function descTeaser(text) {
@@ -754,6 +764,7 @@ function descTeaser(text) {
     if (t && !isBullet(t)) { first = t; break; }
   }
   if (!first) first = String(text || "").trim();
+  first = first.replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1");
   if (first.length <= 150) return first;
   var cut = first.slice(0, 150);
   var sp = cut.lastIndexOf(" ");
@@ -783,20 +794,21 @@ function formatDescription(text) {
 
     if (isBullet(raw)) {
       if (!listOpen) { html += '<ul class="details-list">'; listOpen = true; }
-      html += "<li>" + escapeHtml(raw.replace(/^\s*[•\-\*]\s+/, "")) + "</li>";
+      html += "<li>" + inlineFmt(escapeHtml(raw.replace(/^\s*[•\-\*]\s+/, ""))) + "</li>";
       continue;
     }
 
     closeList();
     var next = (lines[i + 1] || "").trim();
     var kv = raw.match(/^([A-Za-z][\w '/&]{1,24}):\s*(.+)$/);
-    if (isBullet(next)) {
-      html += '<h4 class="details-h">' + escapeHtml(raw) + "</h4>";
+    var boldOnly = /^\*\*(.+)\*\*$/.exec(raw);   // a whole line wrapped in ** ** = heading
+    if (boldOnly || isBullet(next)) {
+      html += '<h4 class="details-h">' + inlineFmt(escapeHtml(boldOnly ? boldOnly[1] : raw)) + "</h4>";
     } else if (kv) {
       html += '<p class="details-meta"><strong>' + escapeHtml(kv[1]) +
-              ":</strong> " + escapeHtml(kv[2]) + "</p>";
+              ":</strong> " + inlineFmt(escapeHtml(kv[2])) + "</p>";
     } else {
-      html += "<p>" + escapeHtml(raw) + "</p>";
+      html += "<p>" + inlineFmt(escapeHtml(raw)) + "</p>";
     }
   }
   closeList();
